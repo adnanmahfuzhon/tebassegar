@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tebas Segar!</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Rubik:ital,wght@1,700;1,800&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/host.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+
+  <!-- menu -->
+  <section id="menu" class="scr">
+    <div class="logo rb">Tebas<span>Segar!</span></div>
+    <p class="tag">Belah buahnya, pecahkan gelembung botolnya, hindari landak laut. HP kamu jadi pedang air.</p>
+    <div class="modes">
+      <button class="mode" data-m="2p"><b class="rb">2 PEMAIN</b><span>Dua HP, satu arena. Rebut buahnya!</span></button>
+      <div class="mode cpu" data-m="cpu"><b class="rb">LAWAN CPU</b><span>Satu HP melawan pedang hijau.</span>
+        <div class="lv"><button data-l="santai">Santai</button><button data-l="sedang" class="on">Sedang</button><button data-l="jago">Jago</button></div></div>
+      <div class="mode onl" data-m="on"><b class="rb">ONLINE</b><span>Lawan layar lain di kota mana pun.</span>
+        <div class="lv"><button data-o="host">Buat room</button><button data-o="mm">Cari lawan</button></div>
+        <div class="jn"><input id="jcode" maxlength="4" placeholder="KODE" autocomplete="off"><button data-o="join">Gabung</button></div></div>
+    </div>
+    <p class="mhint">Pilih mode dengan mouse, atau dari HP Pemain 1. Mouse juga bisa jadi pedang P1 untuk mencoba.</p>
+  </section>
+
+  <!-- QR card (menu + lobby) -->
+  <aside id="qr" class="card">
+    <h3 class="rb">Scan untuk jadi pedang</h3>
+    <img id="qrimg" alt="QR untuk bergabung">
+    <div class="code">Kode <b class="rb" id="code">····</b></div>
+    <div class="url" id="url"></div>
+    <div class="chips"><span class="chip" id="ch1"><i>P1</i><em>belum gabung</em></span><span class="chip" id="ch2"><i>P2</i><em>belum gabung</em></span></div>
+  </aside>
+
+  <!-- lobby -->
+  <section id="lobby" class="scr">
+    <div class="panel card">
+      <h2 class="rb" id="lbTitle">Siapkan HP</h2>
+      <p id="lbSub">Scan QR, pilih Sensor atau Usap di HP, lalu tekan SIAP.</p>
+      <div class="slots" id="lbSlots"></div>
+      <div class="btns"><button class="btn y" id="lbStart">MULAI</button><button class="btn" id="lbBack">Kembali</button></div>
+      <p class="small" id="lbNote"></p>
+    </div>
+  </section>
+
+  <!-- online status -->
+  <section id="onl" class="scr">
+    <div class="panel card"><h2 class="rb">Online</h2><p id="onlMsg">…</p><div class="btns"><button class="btn" id="onlBack">Batal</button></div></div>
+  </section>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="pc l" id="pc0" style="--c:#0a7cff"><div class="av"><b>P1</b></div><div class="tx"><span class="nm" id="nm0">P1</span><div class="row"><span class="sc" id="sc0">0</span><span class="sp"></span><div class="cmw"><span class="lbl">COMBO</span><div class="cm" id="cm0"><i></i><i></i><i></i><i></i><i></i></div></div><div class="sk" id="sk0">SKILL</div></div></div></div>
+    <div class="pc r" id="pc1" style="--c:#ff5a1f"><div class="av"><b id="av1">P2</b></div><div class="tx"><span class="nm" id="nm1">P2</span><div class="row"><span class="sc" id="sc1">0</span><span class="sp"></span><div class="cmw"><span class="lbl">COMBO</span><div class="cm" id="cm1"><i></i><i></i><i></i><i></i><i></i></div></div><div class="sk" id="sk1">SKILL</div></div></div></div>
+    <div class="tmr"><small>WAKTU</small><b id="tm">1:00</b><div class="bar"><i id="tbar"></i></div></div>
+    <div class="vign" id="vg0"></div><div class="vign r" id="vg1"></div>
+    <div class="stun" id="st0"></div><div class="stun r" id="st1"></div>
+    <div id="pops"></div>
+    <div class="cd" id="cd"></div>
+    <div class="hint" id="hint">Tebas gelembung botol · hindari landak laut</div>
+  </div>
+
+  <!-- calibration -->
+  <section id="cal" class="scr">
+    <div class="calp card"><h2 class="rb">Kalibrasi sensor tebas</h2><div class="steps" id="calSteps"></div></div>
+    <div class="calring" id="calRing"></div><div class="calchip" id="calChip">KENA ✓</div>
+    <div class="hint" id="calHint">HP: Oke lanjut / Ulangi · bisa dilewati</div>
+  </section>
+
+  <!-- results -->
+  <section id="res" class="scr">
+    <div class="res card"><h2 class="rb" id="rsTitle">HASIL TEBAS</h2><div id="rsRows"></div><div class="st" id="rsStats"></div>
+      <div class="btns"><button class="btn y" id="rsAgain">MAIN LAGI</button><button class="btn" id="rsMenu">GANTI MODE</button></div></div>
+    <div id="emos"></div>
+  </section>
+</div>
+<script>window.SS_P2P = 'host';</script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="js/p2p.js"></script>
+<script src="js/online.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/view.js"></script>
+<script src="js/game.js"></script>
+</body></html>
