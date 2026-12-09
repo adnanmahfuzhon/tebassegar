@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const F = TSGame.FIELD;
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const COL = ['#0a7cff', '#ff5a1f'], CPUC = '#1fbf5a';
+  const COL = ['#1f6fe0', '#ff8a3d'], CPUC = '#5fb82e';
   const SKN = { hujan: 'Hujan Buah', jumbo: 'Pedang Jumbo', lambat: 'Waktu Lambat' };
   const SKS = { hujan: 'HUJAN', jumbo: 'JUMBO', lambat: 'LAMBAT' };
   const EMO = ['😆', '🔥', '❤️', '👏'];
