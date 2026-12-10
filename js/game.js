@@ -84,11 +84,11 @@
   function phone(s, d) {
     const me = s - 1;
     if (d.k === 'a') {
-      if (S.cal && S.cal.slot === s) return S.cal.g.aim(0, d.x * F.hw, F.cy + d.p * F.hh, d.c > 0);
+      if (S.cal && S.cal.slot === s) { S.calTgt = { x: d.x * F.hw, y: F.cy + d.p * F.hh, d: d.c > 0 }; return; }
       if (S.scr !== 'hud' || !need(s)) return;
       const wx = d.x * F.hw, wy = F.cy + d.p * F.hh;
       if (S.role === 'guest') { if (s === 1) oSend({ t: 'a', x: wx, y: wy, d: d.c > 0 ? 1 : 0 }); return; }
-      if (S.game) S.game.aim(me, wx, wy, d.c > 0);
+      if (S.game) S.tgt[me] = { x: wx, y: wy, d: d.c > 0, g: S.game };
       return;
     }
     if (d.k === 'sk') { if (S.scr !== 'hud') return; if (S.role === 'guest') { if (s === 1) oSend({ t: 'k' }); return; } if (S.game && need(s)) S.game.useSkill(me); return; }
@@ -214,7 +214,7 @@
   /* ---------- calibration stage ---------- */
   const CAL = ['Tunjuk tengah', 'Tebas ke kanan', 'Tebas ke atas'];
   function calMsg(s, d) {
-    if (d.d === 'start') { if (S.scr !== 'menu' && S.scr !== 'lobby') return; S.calBack = S.scr; S.cal = { slot: s, step: 0, g: new TSGame({ round: 1e9 }) }; S.cal.g.cal = true; S.cal.g.t = 0; S.cal.g.phase = 'play'; view.clear(); show('cal'); calUI(); pushViews(); return; }
+    if (d.d === 'start') { if (S.scr !== 'menu' && S.scr !== 'lobby') return; S.calBack = S.scr; S.cal = { slot: s, step: 0, g: new TSGame({ round: 1e9 }) }; S.calTgt = null; S.cal.g.cal = true; S.cal.g.t = 0; S.cal.g.phase = 'play'; view.clear(); show('cal'); calUI(); pushViews(); return; }
     if (!S.cal || S.cal.slot !== s) return;
     if (d.d === 'step') { S.cal.step = Math.max(0, Math.min(2, d.e)); S.cal.ok = false; calUI(); }
     if (d.d === 'end') { S.cal = null; view.clear(); show(S.calBack === 'lobby' && S.mode ? 'lobby' : 'menu'); if (S.scr === 'lobby') lobby(); else demo(); pushViews(); }
@@ -259,7 +259,7 @@
   function onData(m) {
     if (m.t === 'hi') { S.oppName = String(m.n || 'Lawan').slice(0, 14); if (S.role === 'host') S.names[1] = S.oppName; else { S.names[1] = S.names[0]; } lobby(); }
     if (m.t === 'rd' && S.role === 'host') { S.oppReady = !!m.v; S.oppName = String(m.n || S.oppName).slice(0, 14); S.names[1] = S.oppName; lobby(); maybeStart(); }
-    if (m.t === 'a' && S.role === 'host' && S.game) S.game.aim(1, +m.x || 0, +m.y || 0, !!m.d);
+    if (m.t === 'a' && S.role === 'host' && S.game) S.tgt[1] = { x: +m.x || 0, y: +m.y || 0, d: !!m.d, g: S.game };
     if (m.t === 'k' && S.role === 'host' && S.game) S.game.useSkill(1);
     if (m.t === 'again' && S.role === 'host') again();
     if (m.t === 'em') emote(m.w ? 1 : 0, m.e);
@@ -283,11 +283,21 @@
   function demo() { demoG = new TSGame({ cpu: 'sedang', seed: 7 }); demoG.t = 0; demoG.phase = 'play'; demoG.round = 1e9; }
   demo();
 
+  /* ---------- blade smoothing ----------
+     Phones send the blade ~50 times a second over the network, in uneven bursts. Gliding the blade
+     toward the latest point every frame keeps its speed steady, so a real swing cuts all the way
+     through instead of flickering on and off between messages. */
+  S.tgt = [null, null]; S.calTgt = null;
+  function glide(g, i, t, dt) {
+    if (!t) return; const p = g.p[i], k = 1 - Math.exp(-dt * 32);
+    if (!t.d) return g.aim(i, t.x, t.y, false); // not cutting (recentre, finger lifted): go straight there
+    g.aim(i, p.x + (t.x - p.x) * k, p.y + (t.y - p.y) * k, true);
+  }
   /* ---------- main loop ---------- */
   let last = performance.now(), snapT = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (S.scr === 'cal' && S.cal) calTick(dt);
+    if (S.scr === 'cal' && S.cal) { glide(S.cal.g, 0, S.calTgt, dt); calTick(dt); }
     else if (S.scr === 'hud' && S.role === 'guest') {
       const sn = S.snap;
       if (sn) {
@@ -300,6 +310,7 @@
       } else view.update({ objs: [], p: [null, null], rain: -1 }, dt);
     } else if (S.scr === 'hud' && S.game) {
       const g = S.game;
+      for (const i of [0, 1]) if (S.tgt[i] && S.tgt[i].g === g) glide(g, i, S.tgt[i], dt);
       if (mouseP1() && S.role !== 'guest') g.aim(0, S.mouse.x, S.mouse.y, S.mouse.down);
       g.step(dt);
       const ev = g.takeEvents();

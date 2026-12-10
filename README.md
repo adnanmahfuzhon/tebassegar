@@ -6,8 +6,8 @@ Game acara untuk peluncuran minuman rasa buah. Buah dan gelembung berisi botol m
 
 - Layar besar membuka `index.html` dan menampilkan QR. Pemain scan QR dengan HP (halaman `play.html`).
 - Pemain 1 memilih mode dari HP atau dengan mouse di layar besar.
-- Di HP pilih **Sensor** (ayun HP seperti pedang, ujung atas menunjuk layar) atau **Usap** (geser jari di layar HP), lalu tekan **SIAP**. Game mulai sendiri begitu semua HP siap.
-- Pedang hanya memotong saat diayun cukup cepat. Di mode Sensor, tahan tombol **TENGAH** untuk meluruskan pedang ke tengah layar.
+- Di HP pilih **Sensor** (ayun HP seperti pedang; boleh dipegang mendatar seperti remote atau tegak seperti gagang pedang) atau **Usap** (geser jari di layar HP), lalu tekan **SIAP**. Game mulai sendiri begitu semua HP siap.
+- Pedang hanya memotong saat diayun cukup cepat. Di mode Sensor, tekan tombol **TENGAH** untuk mengembalikan pedang ke tengah layar, dan pilih **Kepekaan pedang** (Pelan / Normal / Cepat) di HP, sebelum atau saat main.
 - Tanpa HP, mouse di layar besar bisa jadi pedang P1 (tahan klik lalu sapukan). Tombol spasi = pakai skill, Esc = kembali ke menu.
 
 ## Mode
@@ -36,7 +36,7 @@ Botol tidak pernah dibelah, yang pecah hanya gelembungnya.
 
 ## Kalibrasi sensor
 
-Tombol **Kalibrasi sensor tebas** di HP membuka tahap kalibrasi di layar besar: tunjuk tengah, tebas ke kanan, tebas ke atas. Setiap langkah bisa diulang, dan kalibrasi bisa dilewati. Hasilnya disimpan di HP.
+Tombol **Kalibrasi sensor tebas** di HP membuka tahap kalibrasi di layar besar: tunjuk tengah, tebas ke kanan, tebas ke atas. Setiap langkah bisa diulang, dan kalibrasi bisa dilewati. Hasilnya disimpan di HP. Kalibrasi tidak wajib: arah gerakan dibaca otomatis dari sensor kemiringan HP, kalibrasi hanya memastikan arah kanan dan atas sudah benar.
 
 ## Isi
 

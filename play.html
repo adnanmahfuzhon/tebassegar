@@ -86,6 +86,7 @@ input:focus{outline:none;border-color:#3d85c6;background:#fff}
 <section class="v" id="vLobby">
   <div class="top"><span class="who" id="who3">P1</span><span class="mini">Siap-siap</span></div>
   <div class="row"><div class="opt" id="oSen"><b>SENSOR</b><span>Ayun HP seperti pedang</span></div><div class="opt" id="oUsap"><b>USAP</b><span>Geser jari di layar HP</span></div></div>
+  <div id="sensLW"><p class="center" style="margin:0 0 4px">Kepekaan pedang</p><div class="lvl sens" id="sensL"><button data-s="0">Pelan</button><button data-s="1">Normal</button><button data-s="2">Cepat</button></div></div>
   <p class="center" id="lbTip"></p>
   <button class="btn y" id="ready">SIAP</button>
   <button class="btn w" id="calBtn2">Kalibrasi sensor tebas</button>
@@ -95,8 +96,8 @@ input:focus{outline:none;border-color:#3d85c6;background:#fff}
 <section class="v play-s" id="vSen" style="flex-direction:column">
   <div class="side"><div class="top"><span class="who" id="who4">P1</span><span class="mini" id="tl1">1:00</span></div>
   <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px"><span class="score" id="sc1">0</span><span id="st1" style="font-weight:700;color:#7b3fd6"></span></div>
-  <p class="center">Ujung atas HP menunjuk layar</p></div>
-  <div class="big" id="center"><b>TENGAH</b><span>tahan = luruskan pedang ke tengah</span></div>
+  <p class="center" style="margin:2px 0">Kepekaan pedang</p><div class="lvl sens" id="sensP"><button data-s="0">Pelan</button><button data-s="1">Normal</button><button data-s="2">Cepat</button></div></div>
+  <div class="big" id="center"><b>TENGAH</b><span>tekan = pedang kembali ke tengah</span></div>
   <div class="side"><button class="btn pk" id="sk1" disabled>PAKAI SKILL<small id="skn1">belum ada · tebas Botol Rasa</small></button></div>
 </section>
 <!-- play: swipe -->
@@ -190,8 +191,8 @@ input:focus{outline:none;border-color:#3d85c6;background:#fff}
   function lobbyUI() {
     $('oSen').classList.toggle('on', ctl === 'sen'); $('oUsap').classList.toggle('on', ctl === 'usap');
     $('ready').textContent = ready ? 'SIAP ✓ (tekan untuk batal)' : 'SIAP'; $('ready').classList.toggle('g', ready); $('ready').classList.toggle('y', !ready);
-    $('calBtn2').style.display = ctl === 'sen' ? '' : 'none';
-    $('lbTip').textContent = ctl === 'sen' ? (LS.get('tebasCal', '') ? 'Sensor sudah dikalibrasi. Pegang HP, ujung atas menunjuk layar.' : 'Disarankan kalibrasi dulu (30 detik).') : 'HP miring lebih enak. Sapukan jari untuk menebas.';
+    $('calBtn2').style.display = $('sensLW').style.display = ctl === 'sen' ? '' : 'none'; sensUI();
+    $('lbTip').textContent = ctl === 'sen' ? 'Pegang HP bebas, seperti remote atau gagang pedang. Kalibrasi tidak wajib.' : 'HP miring lebih enak. Sapukan jari untuk menebas.';
   }
   $('oSen').onclick = async () => { ctl = 'sen'; LS.set('tebasCtl', ctl); await askMotion(); if (ready) b({ k: 'rd', d: ctl, c: 1 }); lobbyUI(); };
   $('oUsap').onclick = () => { ctl = 'usap'; LS.set('tebasCtl', ctl); if (ready) b({ k: 'rd', d: ctl, c: 1 }); lobbyUI(); };
@@ -205,18 +206,53 @@ input:focus{outline:none;border-color:#3d85c6;background:#fff}
   async function askMotion() {
     try { if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') { const r = await DeviceMotionEvent.requestPermission(); motionOk = r === 'granted'; } else motionOk = true; } catch (e) { motionOk = true; }
   }
-  const SENS = 1 / 30; // 30 degrees of turn = half the screen
-  let cal = null; try { cal = JSON.parse(LS.get('tebasCal', 'null')); } catch (e) {}
-  if (!cal || !cal.h || !cal.v) cal = { h: { a: 'alpha', s: -1 }, v: { a: 'beta', s: 1 } };
+  /* The blade follows how the phone turns, whatever way it is held (flat like a remote or upright
+     like a sword handle): the turn rate (gyro) is split into "turn left/right" around the real
+     vertical (from the tilt sensor) and "tilt up/down" around the phone's own sideways axis.
+     So no axis guessing is needed; calibration only double-checks the direction. */
+  const SENS_DEG = [32, 24, 17];   // degrees of turn for half the screen: Pelan / Normal / Cepat
+  let sensLvl = +LS.get('tebasSens', '1'); if (!(sensLvl >= 0 && sensLvl <= 2)) sensLvl = 1;
+  let cal = null; try { cal = JSON.parse(LS.get('tebasCal2', 'null')); } catch (e) {}
+  if (!cal || !(cal.sx === 1 || cal.sx === -1) || !(cal.sy === 1 || cal.sy === -1)) cal = { sx: 1, sy: 1 };
   let x = 0, y = 0, lt = 0, centering = false, gotMotion = false, acc = null;
+  let up = [0, 0, 1], gotOri = false; // "up" direction in the phone's own axes
+  addEventListener('deviceorientation', (e) => {
+    if (e.beta == null || e.gamma == null) return; gotOri = true;
+    const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180;
+    up = [-Math.sin(g) * Math.cos(b), Math.sin(b), Math.cos(g) * Math.cos(b)];
+  });
+  function motionAxes(e) {
+    if (!gotOri && e.accelerationIncludingGravity && e.accelerationIncludingGravity.x != null) {
+      const a = e.accelerationIncludingGravity, l = Math.hypot(a.x, a.y, a.z);
+      if (l > 6 && l < 14) { const n = [a.x / l, a.y / l, a.z / l]; for (let i = 0; i < 3; i++) up[i] += (n[i] - up[i]) * 0.15; }
+    }
+    const ul = Math.hypot(up[0], up[1], up[2]) || 1, u = [up[0] / ul, up[1] / ul, up[2] / ul];
+    // sideways axis of the phone, flattened to the horizontal
+    let r = [1 - u[0] * u[0], -u[0] * u[1], -u[0] * u[2]], rl = Math.hypot(r[0], r[1], r[2]);
+    if (rl < 0.3) { r = [u[2], 0, -u[0]]; rl = Math.hypot(r[0], r[2]) || 1; } // phone held on its side
+    r = [r[0] / rl, r[1] / rl, r[2] / rl];
+    return { u, r };
+  }
   addEventListener('devicemotion', (e) => {
     const rr = e.rotationRate; if (!rr || rr.alpha == null) return; gotMotion = true;
     const t = performance.now(), dt = lt ? Math.min(0.05, (t - lt) / 1000) : 0; lt = t;
-    if (acc) for (const a of ['alpha', 'beta', 'gamma']) acc[a] += (rr[a] || 0) * dt;
+    const w = [rr.beta || 0, rr.gamma || 0, rr.alpha || 0]; // deg/s around the phone's x, y, z
+    const { u, r } = motionAxes(e);
+    const yaw = -(w[0] * u[0] + w[1] * u[1] + w[2] * u[2]);  // + = turning right
+    const pit = w[0] * r[0] + w[1] * r[1] + w[2] * r[2];      // + = tip going up
+    if (acc) { acc.h += yaw * dt; acc.v += pit * dt; }
     if (centering) { x = 0; y = 0; return; }
-    x += cal.h.s * (rr[cal.h.a] || 0) * dt * SENS; y += cal.v.s * (rr[cal.v.a] || 0) * dt * SENS;
-    x = Math.max(-1.15, Math.min(1.15, x)); y = Math.max(-1.15, Math.min(1.15, y));
+    const sp = Math.hypot(yaw, pit);
+    if (sp < 4) return; // ignore hand tremble and sensor drift
+    const boost = 1 + Math.max(0, Math.min(0.5, (sp - 90) / 300)); // fast swings reach a bit further
+    const k = dt * boost / SENS_DEG[sensLvl];
+    x += cal.sx * yaw * k; y += cal.sy * pit * k * 1.4;
+    x = Math.max(-1.12, Math.min(1.12, x)); y = Math.max(-1.12, Math.min(1.12, y));
   });
+  function sensUI() { document.querySelectorAll('.sens button').forEach((b2) => b2.classList.toggle('on', +b2.dataset.s === sensLvl)); }
+  document.querySelectorAll('.sens button').forEach((b2) => (b2.onclick = () => { sensLvl = +b2.dataset.s; LS.set('tebasSens', String(sensLvl)); sensUI(); buzz(10); }));
+  sensUI();
+  window.__blade = () => ({ x, y, up: up.slice() }); // read-only peek, handy for testing
   const press = (el, down, up) => {
     el.addEventListener('touchstart', (e) => { e.preventDefault(); el.classList.add('press'); down(); }, { passive: false });
     el.addEventListener('touchend', (e) => { e.preventDefault(); el.classList.remove('press'); up(); }, { passive: false });
@@ -244,7 +280,7 @@ input:focus{outline:none;border-color:#3d85c6;background:#fff}
       if (ctl === 'usap' && !calOn) b({ k: 'a', x: r3(tx), p: r3(ty), c: touchOn ? 1 : 0 });
       else b({ k: 'a', x: r3(x), p: r3(y), c: centering ? 0 : 1 });
     }
-  }, 33);
+  }, 20);
 
   /* ---------- calibration (3 steps; the big screen shows each one) ---------- */
   let calOn = false, calStep = 0, calDone = false, prevH = null;
@@ -260,21 +296,19 @@ input:focus{outline:none;border-color:#3d85c6;background:#fff}
   }
   press($('cBig'), () => {
     if (calStep === 0) { centering = true; return; }
-    acc = { alpha: 0, beta: 0, gamma: 0 }; prevH = null;
+    acc = { h: 0, v: 0 }; prevH = null;
   }, () => {
     if (calStep === 0) { centering = false; calDone = true; calShow(); $('cRes').textContent = gotMotion ? 'Tengah tersimpan ✓' : 'Sensor HP tidak terbaca. Pakai mode Usap ya.'; return; }
     if (!acc) return; const a = acc; acc = null;
-    const order = ['alpha', 'beta', 'gamma'].sort((p, q) => Math.abs(a[q]) - Math.abs(a[p]));
-    let ax = order[0]; if (calStep === 2 && ax === cal.h.a) ax = order[1];
-    if (Math.abs(a[ax]) < 8) { $('cRes').textContent = 'Tebasannya kurang terasa. Coba lebih kencang ya.'; return; }
-    const m = { a: ax, s: a[ax] > 0 ? 1 : -1 };
-    if (calStep === 1) cal.h = m; else cal.v = m;
+    const v = calStep === 1 ? a.h : a.v;
+    if (Math.abs(v) < 10) { $('cRes').textContent = 'Tebasannya kurang terasa. Coba lebih kencang ya.'; return; }
+    if (calStep === 1) cal.sx = v > 0 ? 1 : -1; else cal.sy = v > 0 ? 1 : -1;
     x = 0; y = 0; calDone = true; calShow(); $('cRes').textContent = $('cRes').textContent || 'Terbaca ✓ · lihat layar besar';
   });
   $('cOk').onclick = () => {
     calDone = false;
     if (calStep < 2) { calStep++; b({ k: 'cal', d: 'step', e: calStep }); x = y = 0; calShow(); return; }
-    LS.set('tebasCal', JSON.stringify(cal)); calOn = false; b({ k: 'cal', d: 'end' }); wait('Kalibrasi selesai ✓', 'Pedang sensor siap dipakai.');
+    LS.set('tebasCal2', JSON.stringify(cal)); calOn = false; b({ k: 'cal', d: 'end' }); wait('Kalibrasi selesai ✓', 'Pedang sensor siap dipakai.');
   };
   $('cRedo').onclick = () => { calDone = false; calShow(); };
   $('cSkip').onclick = () => { calOn = false; b({ k: 'cal', d: 'end' }); wait('Kalibrasi dilewati', 'Kamu tetap bisa main.'); };
